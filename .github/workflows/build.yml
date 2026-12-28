@@ -1,0 +1,62 @@
+name: Nepal Open World Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run server tests
+        run: npm test
+
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Verify project files
+        run: |
+          test -f project.godot
+          test -f main.tscn
+          test -f export_presets.cfg
+          test -f tests/smoke.gd
+
+      - name: Import Godot project
+        run: godot --headless --editor --path . --import
+
+      - name: Run smoke test
+        run: godot --headless --path . -s tests/smoke.gd
+
+      - name: Export Android APK
+        run: godot --headless --path . --export-debug Android nepal.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nepal-apk
+          path: nepal.apk
+          if-no-files-found: error
